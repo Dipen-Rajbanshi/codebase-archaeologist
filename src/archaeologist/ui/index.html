@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Codebase Archaeologist</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { text-align: left; padding: 0.6rem; border-bottom: 1px solid #e5e7eb; }
+    button { padding: 0.35rem 0.7rem; cursor: pointer; }
+    #summary-box { margin-top: 1.5rem; padding: 1rem; border: 1px solid #d1d5db; border-radius: 8px; background: #f9fafb; }
+  </style>
+</head>
+<body>
+  <h1>Codebase Archaeologist</h1>
+  <p id="repo-label">Loading hotspots...</p>
+  <table>
+    <thead><tr><th>File</th><th>Edits</th><th>Action</th></tr></thead>
+    <tbody id="hotspots-body"></tbody>
+  </table>
+  <div id="summary-box"><strong>AI Summary:</strong> Click <em>Explain</em> on a row.</div>
+
+  <script>
+    async function loadHotspots() {
+      const res = await fetch('/api/hotspots?limit=10');
+      const data = await res.json();
+      document.getElementById('repo-label').textContent = `Repo: ${data.repo_path}`;
+      const tbody = document.getElementById('hotspots-body');
+      tbody.innerHTML = '';
+
+      for (const item of data.hotspots) {
+        const tr = document.createElement('tr');
+        const tdPath = document.createElement('td');
+        tdPath.textContent = item.file_path;
+        const tdCount = document.createElement('td');
+        tdCount.textContent = item.edit_count;
+        const tdBtn = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.textContent = 'Explain';
+        btn.onclick = () => explainFile(item.file_path);
+        tdBtn.appendChild(btn);
+        tr.append(tdPath, tdCount, tdBtn);
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function explainFile(filePath) {
+      const box = document.getElementById('summary-box');
+      box.textContent = `Asking Ollama about ${filePath}...`;
+      const res = await fetch(`/api/explain?file_path=${encodeURIComponent(filePath)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        box.textContent = data.detail || 'Failed to generate summary.';
+        return;
+      }
+      box.innerHTML = `<strong>${data.file_path}</strong><p>${data.summary}</p><p><em>Risk:</em> ${data.main_risk}</p>`;
+    }
+
+    loadHotspots();
+  </script>
+</body>
+</html>
